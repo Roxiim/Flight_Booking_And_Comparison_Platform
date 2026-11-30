@@ -7,6 +7,7 @@ import com.flightplatform.backend.repository.AircraftRepository;
 import com.flightplatform.backend.repository.AircraftSeatRepository;
 import com.flightplatform.backend.repository.AirlineRepository;
 import com.flightplatform.backend.repository.FlightRepository;
+import com.flightplatform.backend.repository.FlightSegmentRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,6 +23,7 @@ class AircraftServiceTest {
     @Mock AirlineRepository airlineRepository;
     @Mock AircraftSeatRepository seatRepository;
     @Mock FlightRepository flightRepository;
+    @Mock FlightSegmentRepository flightSegmentRepository;
     @InjectMocks AircraftService service;
 
     @Test void createsAircraftForManagedAirline() {

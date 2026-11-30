@@ -91,7 +91,7 @@ class BookingServiceTest {
     }
 
     private static Flight flight(Long id) {
-        Flight flight = new Flight(); flight.setId(id); flight.setStatus(FlightStatus.SCHEDULED); return flight;
+        Flight flight = new Flight(); flight.setId(id); flight.setStatus(FlightStatus.SCHEDULED); flight.setItineraryComplete(true); return flight;
     }
     private static FlightFare fare(Long id, Flight flight, String price) {
         FlightFare fare = new FlightFare(); fare.setId(id); fare.setFlight(flight);

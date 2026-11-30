@@ -9,6 +9,7 @@ import com.flightplatform.backend.exception.ResourceNotFoundException;
 import com.flightplatform.backend.repository.BookingRepository;
 import com.flightplatform.backend.repository.BookingSeatRepository;
 import com.flightplatform.backend.repository.PassengerRepository;
+import com.flightplatform.backend.repository.BookingAddonRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,8 @@ public class PassengerService {
     private final PassengerRepository passengerRepository;
     private final BookingRepository bookingRepository;
     private final BookingSeatRepository bookingSeatRepository;
+    private final BookingAddonRepository bookingAddonRepository;
+    private final BookingService bookingService;
 
     public List<Passenger> getByBooking(Long bookingId) {
         if (!bookingRepository.existsById(bookingId)) throw new ResourceNotFoundException("Booking", bookingId);
@@ -36,7 +39,9 @@ public class PassengerService {
         passenger.setId(null);
         passenger.setBooking(booking);
         normalize(passenger);
-        return passengerRepository.save(passenger);
+        Passenger saved = passengerRepository.save(passenger);
+        bookingService.recalculateTotal(bookingId);
+        return saved;
     }
 
     @Transactional
@@ -51,7 +56,10 @@ public class PassengerService {
         existing.setDateOfBirth(changes.getDateOfBirth());
         existing.setPassportNumber(AirlineService.trimToNull(changes.getPassportNumber()));
         existing.setNationality(AirlineService.trimToNull(changes.getNationality()));
-        return passengerRepository.save(existing);
+        existing.setPhoneNumber(PassengerValidation.normalizePhone(changes.getPhoneNumber()));
+        Passenger saved = passengerRepository.save(existing);
+        bookingService.recalculateTotal(bookingId);
+        return saved;
     }
 
     @Transactional
@@ -61,16 +69,17 @@ public class PassengerService {
         Passenger passenger = passengerRepository.findById(passengerId).orElseThrow(() -> new ResourceNotFoundException("Passenger", passengerId));
         if (!passenger.getBooking().getId().equals(bookingId)) throw new InvalidOperationException("Passenger does not belong to this booking");
         if (bookingSeatRepository.existsByPassenger_Id(passengerId)) throw new InvalidOperationException("Passenger cannot be removed while a seat is assigned");
+        bookingAddonRepository.deleteByPassenger_Id(passengerId);
         passengerRepository.delete(passenger);
+        bookingService.recalculateTotal(bookingId);
     }
 
     private static void validate(Passenger passenger) {
         if (passenger == null) throw new BusinessRuleException("Passenger is required");
         AirlineService.requireText(passenger.getFirstName(), "Passenger first name");
         AirlineService.requireText(passenger.getLastName(), "Passenger last name");
-        if (passenger.getDateOfBirth() == null || passenger.getDateOfBirth().isAfter(LocalDate.now())) {
-            throw new BusinessRuleException("Passenger date of birth must be a valid date in the past");
-        }
+        PassengerValidation.validateDateOfBirth(passenger.getDateOfBirth());
+        PassengerValidation.normalizePhone(passenger.getPhoneNumber());
     }
 
     private static void normalize(Passenger passenger) {
@@ -78,6 +87,7 @@ public class PassengerService {
         passenger.setLastName(passenger.getLastName().trim());
         passenger.setPassportNumber(AirlineService.trimToNull(passenger.getPassportNumber()));
         passenger.setNationality(AirlineService.trimToNull(passenger.getNationality()));
+        passenger.setPhoneNumber(PassengerValidation.normalizePhone(passenger.getPhoneNumber()));
     }
 
     private static void ensurePending(Booking booking) {

@@ -11,4 +11,5 @@ public interface BookingAddonRepository extends JpaRepository<BookingAddon, Long
     boolean existsByAddon_Id(Long addonId);
     Optional<BookingAddon> findByBookingFlight_IdAndAddon_IdAndPassenger_Id(Long bookingFlightId, Long addonId, Long passengerId);
     Optional<BookingAddon> findByBookingFlight_IdAndAddon_IdAndPassengerIsNull(Long bookingFlightId, Long addonId);
+    long deleteByPassenger_Id(Long passengerId);
 }

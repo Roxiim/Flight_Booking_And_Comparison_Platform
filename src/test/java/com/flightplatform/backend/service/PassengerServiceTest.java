@@ -8,6 +8,7 @@ import com.flightplatform.backend.exception.InvalidOperationException;
 import com.flightplatform.backend.repository.BookingRepository;
 import com.flightplatform.backend.repository.BookingSeatRepository;
 import com.flightplatform.backend.repository.PassengerRepository;
+import com.flightplatform.backend.repository.BookingAddonRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -23,6 +24,8 @@ class PassengerServiceTest {
     @Mock PassengerRepository passengers;
     @Mock BookingRepository bookings;
     @Mock BookingSeatRepository seats;
+    @Mock BookingAddonRepository addons;
+    @Mock BookingService bookingService;
     @InjectMocks PassengerService service;
 
     @Test void createsPassengerForPendingBooking() {
@@ -40,6 +43,33 @@ class PassengerServiceTest {
         verifyNoInteractions(bookings);
     }
 
+    @Test void acceptsTheMaximumSupportedPassengerAgeAndNormalizesInternationalPhone() {
+        Booking booking = new Booking(); booking.setId(2L); booking.setStatus(BookingStatus.PENDING);
+        Passenger passenger = passenger(); passenger.setDateOfBirth(LocalDate.now().minusYears(120));
+        passenger.setPhoneNumber("0040 (721) 234-567");
+        when(bookings.findByIdForUpdate(2L)).thenReturn(Optional.of(booking));
+        when(passengers.save(passenger)).thenReturn(passenger);
+
+        service.create(2L, passenger);
+
+        assertEquals("+40721234567", passenger.getPhoneNumber());
+    }
+
+    @Test void rejectsPassengerOlderThan120Years() {
+        Passenger passenger = passenger(); passenger.setDateOfBirth(LocalDate.now().minusYears(120).minusDays(1));
+        passenger.setPhoneNumber("+40721234567");
+        assertThrows(BusinessRuleException.class, () -> service.create(2L, passenger));
+        verifyNoInteractions(bookings);
+    }
+
+    @Test void rejectsMissingAndInvalidInternationalPhoneNumbers() {
+        Passenger missing = passenger(); missing.setPhoneNumber(" ");
+        assertThrows(BusinessRuleException.class, () -> service.create(2L, missing));
+        Passenger malformed = passenger(); malformed.setPhoneNumber("+40 12");
+        assertThrows(BusinessRuleException.class, () -> service.create(2L, malformed));
+        verifyNoInteractions(bookings);
+    }
+
     @Test void refusesPassengerUpdatesAfterConfirmation() {
         Booking booking = new Booking(); booking.setStatus(BookingStatus.CONFIRMED);
         when(bookings.findByIdForUpdate(2L)).thenReturn(Optional.of(booking));
@@ -49,6 +79,6 @@ class PassengerServiceTest {
 
     private static Passenger passenger() {
         Passenger passenger = new Passenger(); passenger.setFirstName("Ada"); passenger.setLastName("Lovelace");
-        passenger.setDateOfBirth(LocalDate.of(1815, 12, 10)); return passenger;
+        passenger.setDateOfBirth(LocalDate.now().minusYears(35)); passenger.setPhoneNumber("+447700900123"); return passenger;
     }
 }

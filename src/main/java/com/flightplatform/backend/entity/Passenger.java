@@ -15,4 +15,5 @@ public class Passenger {
     @Column(name = "date_of_birth", nullable = false) private LocalDate dateOfBirth;
     @Column(name = "passport_number", length = 50) private String passportNumber;
     @Column(length = 100) private String nationality;
+    @Column(name = "phone_number", length = 25) private String phoneNumber;
 }

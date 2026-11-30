@@ -19,4 +19,9 @@ public class FlightFare {
     @Column(name = "checked_bag_weight_kg", precision = 5, scale = 2) private BigDecimal checkedBagWeightKg;
     @Column(name = "changes_allowed") private Boolean changesAllowed;
     @Column(name = "refund_allowed") private Boolean refundAllowed;
+    @Column(name = "seed_key", unique = true, length = 100) private String seedKey;
+    @Column(name = "base_ticket", nullable = false) private boolean baseTicket;
+    @Column(name = "personal_item_length_cm", nullable = false) private int personalItemLengthCm = 40;
+    @Column(name = "personal_item_width_cm", nullable = false) private int personalItemWidthCm = 30;
+    @Column(name = "personal_item_height_cm", nullable = false) private int personalItemHeightCm = 20;
 }

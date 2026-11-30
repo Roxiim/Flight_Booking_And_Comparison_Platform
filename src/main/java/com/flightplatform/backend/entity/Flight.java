@@ -5,8 +5,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.Formula;
 
 @Entity @Table(name = "flights") @Getter @Setter @NoArgsConstructor
 public class Flight {
@@ -19,7 +21,19 @@ public class Flight {
     @Column(name = "departure_time", nullable = false) private LocalDateTime departureTime;
     @Column(name = "arrival_time", nullable = false) private LocalDateTime arrivalTime;
     @Column(name = "number_of_stops") private Integer numberOfStops;
+    @Column(name = "itinerary_complete", nullable = false) private boolean itineraryComplete;
+    @Column(name = "seed_key", unique = true, length = 80) private String seedKey;
+    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "schedule_id") private FlightSchedule schedule;
+    @Column(name = "schedule_date") private LocalDate scheduleDate;
+    @Column(name = "generated_at") private LocalDateTime generatedAt;
+    @Column(name = "departure_time_utc") private LocalDateTime departureTimeUtc;
+    @Column(name = "arrival_time_utc") private LocalDateTime arrivalTimeUtc;
+    @Formula("TIMESTAMPDIFF(MINUTE, departure_time, arrival_time)") private Long durationMinutes;
     @Enumerated(EnumType.STRING) @Column private FlightStatus status;
+    @OneToMany(mappedBy = "flight", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sequenceNumber ASC") private List<FlightSegment> segments = new ArrayList<>();
     @OneToMany(mappedBy = "flight") private List<FlightFare> fares = new ArrayList<>();
     @OneToMany(mappedBy = "flight") private List<FlightService> flightServices = new ArrayList<>();
+    @OneToMany(mappedBy = "flight", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<FlightAddonPrice> addonPrices = new ArrayList<>();
 }

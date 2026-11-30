@@ -5,10 +5,12 @@ import com.flightplatform.backend.entity.UserRole;
 import com.flightplatform.backend.exception.DuplicateResourceException;
 import com.flightplatform.backend.repository.AirlineRepository;
 import com.flightplatform.backend.repository.UserRepository;
+import com.flightplatform.backend.security.Pbkdf2PasswordEncoder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
@@ -18,6 +20,7 @@ import static org.mockito.Mockito.*;
 class UserServiceTest {
     @Mock UserRepository users;
     @Mock AirlineRepository airlines;
+    @Spy Pbkdf2PasswordEncoder passwordEncoder = new Pbkdf2PasswordEncoder();
     @InjectMocks UserService service;
 
     @Test void createsUserWithNormalizedEmailAndHashedPassword() {
@@ -45,6 +48,11 @@ class UserServiceTest {
         when(users.findByEmailIgnoreCase("student@example.com")).thenReturn(Optional.of(existing));
         when(users.save(existing)).thenReturn(existing);
         assertEquals("existing-hash", service.update(1L, changes).getPassword());
+    }
+
+    @Test void demoSeedPasswordHashIsCompatibleWithTheAuthenticationEncoder() {
+        assertTrue(passwordEncoder.matches("DemoPass123!",
+                "pbkdf2-sha256$310000$j0wqGQdjtdHiCWpzyEJfEA$S5hM2y0WCAVk0__FSlxutHVlVpbDbiYFXzS71TnXK58"));
     }
 
     private static User user() {

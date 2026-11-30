@@ -13,4 +13,8 @@ public class Addon {
     @Column(length = 255) private String description;
     @Column(nullable = false, precision = 10, scale = 2) private BigDecimal price;
     @Column(length = 3) private String currency;
+    @Column(name = "seed_key", unique = true, length = 80) private String seedKey;
+    @Enumerated(EnumType.STRING) @Column(name = "addon_type", nullable = false)
+    private AddonType addonType = AddonType.OTHER;
+    @Column(name = "baggage_weight_kg") private Integer baggageWeightKg;
 }

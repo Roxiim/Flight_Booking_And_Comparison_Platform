@@ -4,8 +4,10 @@ import com.flightplatform.backend.entity.Service;
 import com.flightplatform.backend.exception.BusinessRuleException;
 import com.flightplatform.backend.exception.DuplicateResourceException;
 import com.flightplatform.backend.exception.ResourceNotFoundException;
-import com.flightplatform.backend.repository.FlightServiceRepository;
 import com.flightplatform.backend.repository.ServiceRepository;
+import com.flightplatform.backend.repository.AirlineRepository;
+import com.flightplatform.backend.repository.FlightServiceRepository;
+import com.flightplatform.backend.entity.Airline;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -16,12 +18,16 @@ import java.util.List;
 public class ServiceService {
     private final ServiceRepository serviceRepository;
     private final FlightServiceRepository flightServiceRepository;
+    private final AirlineRepository airlineRepository;
+    private final FlightServiceAssociationService flightServiceAssociationService;
 
     public Service getById(Long id) { return serviceRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Service", id)); }
     public List<Service> getAll() { return serviceRepository.findAll(); }
+    public List<Service> getGlobalServices() { return serviceRepository.findByAirlineIsNullOrderByNameAsc(); }
+    public List<Service> getAirlineServices(Long airlineId) { return serviceRepository.findByAirline_IdOrderByNameAsc(airlineId); }
     public Service getByName(String name) {
         String normalized = AirlineService.requireText(name, "Service name");
-        return serviceRepository.findByNameIgnoreCase(normalized).orElseThrow(() -> new ResourceNotFoundException("Service not found: " + normalized));
+        return serviceRepository.findByAirlineIsNullAndNameIgnoreCase(normalized).orElseThrow(() -> new ResourceNotFoundException("Global service not found: " + normalized));
     }
 
     @Transactional
@@ -29,8 +35,10 @@ public class ServiceService {
         validate(service);
         service.setId(null);
         service.setName(service.getName().trim());
-        if (serviceRepository.findByNameIgnoreCase(service.getName()).isPresent()) throw new DuplicateResourceException("Service name already exists");
-        return serviceRepository.save(service);
+        if (serviceRepository.existsByAirlineIsNullAndNameIgnoreCase(service.getName())) throw new DuplicateResourceException("A global service with this name already exists");
+        Service saved = serviceRepository.save(service);
+        flightServiceAssociationService.attachGlobalServiceToAllFlights(saved.getId());
+        return saved;
     }
 
     @Transactional
@@ -38,9 +46,7 @@ public class ServiceService {
         validate(changes);
         Service existing = getById(id);
         String name = changes.getName().trim();
-        serviceRepository.findByNameIgnoreCase(name).ifPresent(found -> {
-            if (!found.getId().equals(id)) throw new DuplicateResourceException("Service name already exists");
-        });
+        ensureNameAvailable(existing, name, id);
         existing.setName(name);
         existing.setDescription(AirlineService.trimToNull(changes.getDescription()));
         return serviceRepository.save(existing);
@@ -51,6 +57,57 @@ public class ServiceService {
         Service service = getById(id);
         if (flightServiceRepository.existsByService_Id(id)) throw new BusinessRuleException("Service cannot be deleted while flights reference it");
         serviceRepository.delete(service);
+    }
+
+    @Transactional
+    public Service createForAirline(Long airlineId, Service input) {
+        validate(input);
+        String name = input.getName().trim();
+        if (serviceRepository.existsByAirline_IdAndNameIgnoreCase(airlineId, name))
+            throw new DuplicateResourceException("A service with this name already exists in your airline catalog");
+        Airline airline = airlineRepository.findById(airlineId)
+                .orElseThrow(() -> new ResourceNotFoundException("Airline", airlineId));
+        input.setId(null);
+        input.setName(name);
+        input.setDescription(AirlineService.trimToNull(input.getDescription()));
+        input.setAirline(airline);
+        return serviceRepository.save(input);
+    }
+
+    @Transactional
+    public Service updateForAirline(Long airlineId, Long id, Service changes) {
+        validate(changes);
+        Service existing = getById(id);
+        requireOwner(existing, airlineId);
+        String name = changes.getName().trim();
+        if (serviceRepository.existsByAirline_IdAndNameIgnoreCase(airlineId, name)
+                && !existing.getName().equalsIgnoreCase(name))
+            throw new DuplicateResourceException("A service with this name already exists in your airline catalog");
+        existing.setName(name);
+        existing.setDescription(AirlineService.trimToNull(changes.getDescription()));
+        return serviceRepository.save(existing);
+    }
+
+    @Transactional
+    public void deleteForAirline(Long airlineId, Long id) {
+        Service existing = getById(id);
+        requireOwner(existing, airlineId);
+        if (flightServiceRepository.existsByService_Id(id))
+            throw new BusinessRuleException("Remove this service from all flights before deleting it");
+        serviceRepository.delete(existing);
+    }
+
+    private static void requireOwner(Service service, Long airlineId) {
+        if (service.getAirline() == null || !airlineId.equals(service.getAirline().getId()))
+            throw new org.springframework.security.access.AccessDeniedException("You can only manage services owned by your airline");
+    }
+
+    private void ensureNameAvailable(Service existing, String name, Long id) {
+        boolean duplicate = existing.getAirline() == null
+                ? serviceRepository.existsByAirlineIsNullAndNameIgnoreCase(name)
+                : serviceRepository.existsByAirline_IdAndNameIgnoreCase(existing.getAirline().getId(), name);
+        if (duplicate && !existing.getName().equalsIgnoreCase(name))
+            throw new DuplicateResourceException("Service name already exists in this catalog");
     }
 
     private static void validate(Service service) {

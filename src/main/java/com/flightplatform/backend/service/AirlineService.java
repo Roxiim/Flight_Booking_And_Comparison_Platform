@@ -8,6 +8,7 @@ import com.flightplatform.backend.repository.AircraftRepository;
 import com.flightplatform.backend.repository.AirlineRepository;
 import com.flightplatform.backend.repository.FlightRepository;
 import com.flightplatform.backend.repository.UserRepository;
+import com.flightplatform.backend.repository.FlightSegmentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,7 @@ public class AirlineService {
     private final UserRepository userRepository;
     private final AircraftRepository aircraftRepository;
     private final FlightRepository flightRepository;
+    private final FlightSegmentRepository flightSegmentRepository;
 
     public Airline getById(Long id) {
         return airlineRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Airline", id));
@@ -66,7 +68,7 @@ public class AirlineService {
     public void delete(Long id) {
         Airline airline = getById(id);
         if (userRepository.existsByAirline_Id(id) || aircraftRepository.existsByAirline_Id(id)
-                || flightRepository.existsByAirline_Id(id)) {
+                || flightRepository.existsByAirline_Id(id) || flightSegmentRepository.existsByAirline_Id(id)) {
             throw new BusinessRuleException("Airline cannot be deleted while users, aircraft or flights reference it");
         }
         airlineRepository.delete(airline);

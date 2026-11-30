@@ -31,6 +31,7 @@ public class FlightService {
     private final AirportRepository airportRepository;
     private final FlightFareRepository fareRepository;
     private final FlightServiceRepository flightServiceRepository;
+    private final FlightServiceAssociationService flightServiceAssociationService;
     private final BookingFlightRepository bookingFlightRepository;
     private final BookingSeatRepository bookingSeatRepository;
     private final AircraftSeatRepository aircraftSeatRepository;
@@ -39,6 +40,7 @@ public class FlightService {
         Flight flight = flightRepository.findWithDetailsById(id).orElseThrow(() -> new ResourceNotFoundException("Flight", id));
         flight.getFares().forEach(FlightFare::getId);
         flight.getFlightServices().forEach(association -> association.getService().getName());
+        initializeSegments(flight);
         return flight;
     }
 
@@ -65,6 +67,7 @@ public class FlightService {
             predicates.add(cb.greaterThanOrEqualTo(root.get("departureTime"), dayStart));
             predicates.add(cb.lessThan(root.get("departureTime"), dayStart.plusDays(1)));
             predicates.add(root.get("status").in(FlightStatus.SCHEDULED, FlightStatus.DELAYED));
+            predicates.add(cb.isTrue(root.get("itineraryComplete")));
             if (airlineId != null) predicates.add(cb.equal(root.get("airline").get("id"), airlineId));
             if (departureFrom != null) predicates.add(cb.greaterThanOrEqualTo(root.get("departureTime"), departureFrom));
             if (departureTo != null) predicates.add(cb.lessThanOrEqualTo(root.get("departureTime"), departureTo));
@@ -76,42 +79,43 @@ public class FlightService {
                 if (minPrice != null) predicates.add(cb.greaterThanOrEqualTo(fare.get("price"), minPrice));
                 if (maxPrice != null) predicates.add(cb.lessThanOrEqualTo(fare.get("price"), maxPrice));
             }
-            if (cabinClass != null) {
-                Subquery<Long> seatMatch = query.subquery(Long.class);
-                Root<AircraftSeat> seat = seatMatch.from(AircraftSeat.class);
-                seatMatch.select(seat.get("id")).where(
-                        cb.equal(seat.get("aircraft").get("id"), root.get("aircraft").get("id")),
-                        cb.equal(seat.get("cabinClass"), cabinClass));
-                predicates.add(cb.exists(seatMatch));
-            }
+            if (cabinClass != null) predicates.add(hasCabinOnEverySegment(root, query, cb, cabinClass));
             query.distinct(true);
             return cb.and(predicates.toArray(Predicate[]::new));
         };
-        return flightRepository.findAll(specification, pageable);
+        Page<Flight> results = flightRepository.findAll(specification, pageable);
+        results.getContent().forEach(flight -> {
+            flight.getAirline().getName();
+            flight.getAircraft().getModel();
+            flight.getOriginAirport().getIataCode();
+            flight.getDestinationAirport().getIataCode();
+            flight.getFares().forEach(FlightFare::getId);
+            initializeSegments(flight);
+        });
+        return results;
     }
 
     @Transactional
     public Flight create(Flight flight) {
-        validate(flight);
+        normalizeAndValidate(flight);
         flight.setId(null);
-        attachReferences(flight);
-        if (flight.getNumberOfStops() == null) flight.setNumberOfStops(0);
         if (flight.getStatus() == null) flight.setStatus(FlightStatus.SCHEDULED);
-        return flightRepository.save(flight);
+        Flight saved = flightRepository.save(flight);
+        flightServiceAssociationService.attachGlobalServicesToFlight(saved.getId());
+        return saved;
     }
 
     @Transactional
     public Flight update(Long id, Flight changes) {
-        validate(changes);
         Flight existing = flightRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Flight", id));
-        attachReferences(changes);
-        boolean routeChanged = !existing.getAircraft().getId().equals(changes.getAircraft().getId())
-                || !existing.getOriginAirport().getId().equals(changes.getOriginAirport().getId())
-                || !existing.getDestinationAirport().getId().equals(changes.getDestinationAirport().getId())
-                || !existing.getDepartureTime().equals(changes.getDepartureTime())
-                || !existing.getArrivalTime().equals(changes.getArrivalTime());
+        if ((changes.getSegments() == null || changes.getSegments().isEmpty())
+                && (!existing.isItineraryComplete() || existing.getSegments().size() > 1)) {
+            throw new BusinessRuleException("An incomplete or connecting itinerary must be updated with all segment details");
+        }
+        normalizeAndValidate(changes);
+        boolean routeChanged = !sameSegmentPlan(existing.getSegments(), changes.getSegments());
         if (routeChanged && bookingFlightRepository.existsByFlight_Id(id)) {
-            throw new BusinessRuleException("Flight route, aircraft and times cannot change after bookings exist");
+            throw new BusinessRuleException("Flight segments cannot change after bookings exist");
         }
         existing.setAirline(changes.getAirline());
         existing.setAircraft(changes.getAircraft());
@@ -120,8 +124,11 @@ public class FlightService {
         existing.setFlightNumber(changes.getFlightNumber().trim());
         existing.setDepartureTime(changes.getDepartureTime());
         existing.setArrivalTime(changes.getArrivalTime());
-        existing.setNumberOfStops(changes.getNumberOfStops() == null ? 0 : changes.getNumberOfStops());
+        existing.setNumberOfStops(changes.getNumberOfStops());
+        existing.setItineraryComplete(true);
         existing.setStatus(changes.getStatus() == null ? existing.getStatus() : changes.getStatus());
+        existing.getSegments().clear();
+        changes.getSegments().forEach(segment -> { segment.setFlight(existing); existing.getSegments().add(segment); });
         return flightRepository.save(existing);
     }
 
@@ -135,39 +142,114 @@ public class FlightService {
         flightRepository.delete(flight);
     }
 
+    @Transactional
+    public Flight cancel(Long id) {
+        Flight flight = getById(id);
+        if (flight.getStatus() == FlightStatus.CANCELLED) {
+            throw new BusinessRuleException("Flight is already cancelled");
+        }
+        flight.setStatus(FlightStatus.CANCELLED);
+        return flightRepository.save(flight);
+    }
+
     public boolean hasAvailability(Long flightId) {
         Flight flight = flightRepository.findById(flightId).orElseThrow(() -> new ResourceNotFoundException("Flight", flightId));
-        if (flight.getStatus() != FlightStatus.SCHEDULED && flight.getStatus() != FlightStatus.DELAYED) return false;
-        long totalSeats = aircraftSeatRepository.countByAircraft_Id(flight.getAircraft().getId());
-        return totalSeats > bookingSeatRepository.countByFlight_Id(flightId);
+        if (!flight.isItineraryComplete() || (flight.getStatus() != FlightStatus.SCHEDULED && flight.getStatus() != FlightStatus.DELAYED)) return false;
+        return !flight.getSegments().isEmpty() && flight.getSegments().stream().allMatch(segment ->
+                aircraftSeatRepository.countByAircraft_Id(segment.getAircraft().getId())
+                        > bookingSeatRepository.countByFlightSegment_Id(segment.getId()));
     }
 
-    private void attachReferences(Flight flight) {
-        flight.setAirline(airlineRepository.findById(flight.getAirline().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Airline", flight.getAirline().getId())));
-        flight.setAircraft(aircraftRepository.findById(flight.getAircraft().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Aircraft", flight.getAircraft().getId())));
-        flight.setOriginAirport(airportRepository.findById(flight.getOriginAirport().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Airport", flight.getOriginAirport().getId())));
-        flight.setDestinationAirport(airportRepository.findById(flight.getDestinationAirport().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Airport", flight.getDestinationAirport().getId())));
-        if (!flight.getAircraft().getAirline().getId().equals(flight.getAirline().getId())) {
-            throw new BusinessRuleException("Aircraft must belong to the same airline as the flight");
-        }
-    }
-
-    private static void validate(Flight flight) {
+    private void normalizeAndValidate(Flight flight) {
         if (flight == null) throw new BusinessRuleException("Flight is required");
-        if (flight.getAirline() == null || flight.getAircraft() == null || flight.getOriginAirport() == null || flight.getDestinationAirport() == null) {
-            throw new BusinessRuleException("Airline, aircraft, origin and destination are required");
+        List<FlightSegment> segments = flight.getSegments();
+        if (segments == null || segments.isEmpty()) {
+            if (flight.getAirline() == null || flight.getAircraft() == null || flight.getOriginAirport() == null || flight.getDestinationAirport() == null
+                    || flight.getDepartureTime() == null || flight.getArrivalTime() == null || flight.getFlightNumber() == null) {
+                throw new BusinessRuleException("Provide one or more flight segments to create a complete itinerary");
+            }
+            FlightSegment direct = new FlightSegment();
+            direct.setSequenceNumber(1); direct.setAirline(flight.getAirline()); direct.setAircraft(flight.getAircraft());
+            direct.setOriginAirport(flight.getOriginAirport()); direct.setDestinationAirport(flight.getDestinationAirport());
+            direct.setFlightNumber(flight.getFlightNumber()); direct.setDepartureTime(flight.getDepartureTime()); direct.setArrivalTime(flight.getArrivalTime());
+            segments = new ArrayList<>(List.of(direct)); flight.setSegments(segments);
         }
-        AirlineService.requireText(flight.getFlightNumber(), "Flight number");
-        if (flight.getDepartureTime() == null || flight.getArrivalTime() == null) throw new BusinessRuleException("Departure and arrival times are required");
-        if (!flight.getArrivalTime().isAfter(flight.getDepartureTime())) throw new BusinessRuleException("Arrival time must be after departure time");
-        if (flight.getNumberOfStops() != null && flight.getNumberOfStops() < 0) throw new BusinessRuleException("Number of stops cannot be negative");
-        if (flight.getAirline().getId() == null || flight.getAircraft().getId() == null || flight.getOriginAirport().getId() == null || flight.getDestinationAirport().getId() == null) {
-            throw new BusinessRuleException("Flight references must refer to existing records");
+        if (segments.size() > 8) throw new BusinessRuleException("An itinerary cannot contain more than eight segments");
+        for (int i = 0; i < segments.size(); i++) {
+            FlightSegment segment = segments.get(i);
+            if (segment.getSequenceNumber() == null || segment.getSequenceNumber() != i + 1) {
+                throw new BusinessRuleException("Flight segment sequence numbers must be contiguous and start at 1");
+            }
+            if (segment.getAirline() == null || segment.getAircraft() == null || segment.getOriginAirport() == null || segment.getDestinationAirport() == null
+                    || segment.getAirline().getId() == null || segment.getAircraft().getId() == null
+                    || segment.getOriginAirport().getId() == null || segment.getDestinationAirport().getId() == null) {
+                throw new BusinessRuleException("Every segment must reference an existing airline, aircraft and pair of airports");
+            }
+            AirlineService.requireText(segment.getFlightNumber(), "Segment flight number");
+            if (segment.getDepartureTime() == null || segment.getArrivalTime() == null) throw new BusinessRuleException("Every segment requires departure and arrival times");
+            if (segment.getOriginAirport().getId().equals(segment.getDestinationAirport().getId())) {
+                throw new BusinessRuleException("A segment origin and destination must differ");
+            }
+            segment.setAirline(airlineRepository.findById(segment.getAirline().getId()).orElseThrow(() -> new ResourceNotFoundException("Airline", segment.getAirline().getId())));
+            segment.setAircraft(aircraftRepository.findById(segment.getAircraft().getId()).orElseThrow(() -> new ResourceNotFoundException("Aircraft", segment.getAircraft().getId())));
+            segment.setOriginAirport(airportRepository.findById(segment.getOriginAirport().getId()).orElseThrow(() -> new ResourceNotFoundException("Airport", segment.getOriginAirport().getId())));
+            segment.setDestinationAirport(airportRepository.findById(segment.getDestinationAirport().getId()).orElseThrow(() -> new ResourceNotFoundException("Airport", segment.getDestinationAirport().getId())));
+            if (AirportTime.durationMinutes(segment.getDepartureTime(), segment.getOriginAirport(), segment.getArrivalTime(), segment.getDestinationAirport()) <= 0) {
+                throw new BusinessRuleException("Every segment arrival must be after its departure");
+            }
+            if (!segment.getAircraft().getAirline().getId().equals(segment.getAirline().getId())) {
+                throw new BusinessRuleException("Each segment aircraft must belong to its operating airline");
+            }
+            if (i > 0) {
+                FlightSegment previous = segments.get(i - 1);
+                if (!previous.getDestinationAirport().getId().equals(segment.getOriginAirport().getId())) {
+                    throw new BusinessRuleException("The destination of each segment must match the next segment origin");
+                }
+                long layover = AirportTime.connectionMinutes(previous.getArrivalTime(), previous.getDestinationAirport(), segment.getDepartureTime());
+                if (layover < 30 || layover > 1440) throw new BusinessRuleException("Layovers must be between 30 minutes and 24 hours");
+            }
+            segment.setFlight(flight);
         }
-        if (flight.getOriginAirport().getId().equals(flight.getDestinationAirport().getId())) throw new BusinessRuleException("Origin and destination airports must differ");
+        FlightSegment first = segments.getFirst();
+        FlightSegment last = segments.getLast();
+        flight.setAirline(first.getAirline()); flight.setAircraft(first.getAircraft());
+        flight.setOriginAirport(first.getOriginAirport()); flight.setDestinationAirport(last.getDestinationAirport());
+        flight.setFlightNumber(first.getFlightNumber()); flight.setDepartureTime(first.getDepartureTime());
+        flight.setArrivalTime(last.getArrivalTime()); flight.setNumberOfStops(segments.size() - 1);
+        flight.setItineraryComplete(true);
+    }
+
+    private void initializeSegments(Flight flight) {
+        flight.getSegments().forEach(segment -> {
+            segment.getAirline().getName(); segment.getAircraft().getModel();
+            segment.getOriginAirport().getIataCode(); segment.getDestinationAirport().getIataCode();
+        });
+    }
+
+    private static boolean sameSegmentPlan(List<FlightSegment> left, List<FlightSegment> right) {
+        if (left.size() != right.size()) return false;
+        for (int i = 0; i < left.size(); i++) {
+            FlightSegment a = left.get(i), b = right.get(i);
+            if (!a.getAirline().getId().equals(b.getAirline().getId()) || !a.getAircraft().getId().equals(b.getAircraft().getId())
+                    || !a.getOriginAirport().getId().equals(b.getOriginAirport().getId())
+                    || !a.getDestinationAirport().getId().equals(b.getDestinationAirport().getId())
+                    || !a.getFlightNumber().equals(b.getFlightNumber()) || !a.getDepartureTime().equals(b.getDepartureTime())
+                    || !a.getArrivalTime().equals(b.getArrivalTime())) return false;
+        }
+        return true;
+    }
+
+    private static Predicate hasCabinOnEverySegment(Root<Flight> flight, jakarta.persistence.criteria.CriteriaQuery<?> query,
+                                                     jakarta.persistence.criteria.CriteriaBuilder cb, CabinClass cabinClass) {
+        Subquery<Long> missingSegment = query.subquery(Long.class);
+        Root<FlightSegment> segment = missingSegment.from(FlightSegment.class);
+        Subquery<Long> matchingSeat = missingSegment.subquery(Long.class);
+        Root<AircraftSeat> seat = matchingSeat.from(AircraftSeat.class);
+        matchingSeat.select(seat.get("id")).where(
+                cb.equal(seat.get("aircraft").get("id"), segment.get("aircraft").get("id")),
+                cb.equal(seat.get("cabinClass"), cabinClass));
+        missingSegment.select(segment.get("id")).where(
+                cb.equal(segment.get("flight").get("id"), flight.get("id")), cb.not(cb.exists(matchingSeat)));
+        return cb.not(cb.exists(missingSegment));
     }
 }

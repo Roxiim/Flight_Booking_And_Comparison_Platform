@@ -7,14 +7,10 @@ import com.flightplatform.backend.exception.ResourceNotFoundException;
 import com.flightplatform.backend.exception.BusinessRuleException;
 import com.flightplatform.backend.repository.AirlineRepository;
 import com.flightplatform.backend.repository.UserRepository;
+import com.flightplatform.backend.security.Pbkdf2PasswordEncoder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.PBEKeySpec;
-import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 
@@ -22,11 +18,9 @@ import java.util.Locale;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class UserService {
-    private static final int PASSWORD_ITERATIONS = 310_000;
-    private static final int PASSWORD_KEY_BITS = 256;
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private final UserRepository userRepository;
     private final AirlineRepository airlineRepository;
+    private final Pbkdf2PasswordEncoder passwordEncoder;
 
     public User getById(Long id) { return userRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("User", id)); }
     public List<User> getAll() { return userRepository.findAll(); }
@@ -42,9 +36,10 @@ public class UserService {
         validate(user, true);
         user.setId(null);
         user.setEmail(normalizeEmail(user.getEmail()));
+        if (user.getActive() == null) user.setActive(true);
         ensureEmailAvailable(user.getEmail(), null);
         attachManagedAirline(user);
-        user.setPassword(hashPassword(user.getPassword()));
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
         return userRepository.save(user);
     }
 
@@ -59,6 +54,7 @@ public class UserService {
         existing.setEmail(email);
         existing.setPhoneNumber(AirlineService.trimToNull(changes.getPhoneNumber()));
         existing.setRole(changes.getRole());
+        if (changes.getActive() != null) existing.setActive(changes.getActive());
         if (changes.getAirline() == null) {
             existing.setAirline(null);
         } else {
@@ -68,7 +64,7 @@ public class UserService {
             existing.setAirline(airlineHolder.getAirline());
         }
         if (changes.getPassword() != null && !changes.getPassword().isBlank()) {
-            existing.setPassword(hashPassword(changes.getPassword()));
+            existing.setPassword(passwordEncoder.encode(changes.getPassword()));
         }
         return userRepository.save(existing);
     }
@@ -97,22 +93,12 @@ public class UserService {
         if (passwordRequired && (user.getPassword() == null || user.getPassword().isBlank())) {
             throw new BusinessRuleException("Password is required");
         }
+        if (user.getPassword() != null && !user.getPassword().isBlank()
+                && (user.getPassword().length() < 12 || user.getPassword().length() > 128)) {
+            throw new BusinessRuleException("Password must contain between 12 and 128 characters");
+        }
     }
 
     private static String normalizeEmail(String email) { return AirlineService.requireText(email, "Email").toLowerCase(Locale.ROOT); }
 
-    private static String hashPassword(String rawPassword) {
-        byte[] salt = new byte[16];
-        SECURE_RANDOM.nextBytes(salt);
-        PBEKeySpec spec = new PBEKeySpec(rawPassword.toCharArray(), salt, PASSWORD_ITERATIONS, PASSWORD_KEY_BITS);
-        try {
-            byte[] hash = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
-            Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
-            return "pbkdf2-sha256$" + PASSWORD_ITERATIONS + "$" + encoder.encodeToString(salt) + "$" + encoder.encodeToString(hash);
-        } catch (GeneralSecurityException exception) {
-            throw new IllegalStateException("Password hashing is unavailable", exception);
-        } finally {
-            spec.clearPassword();
-        }
-    }
 }

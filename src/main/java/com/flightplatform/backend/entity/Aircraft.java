@@ -20,4 +20,6 @@ public class Aircraft {
     private String registrationNumber;
     @Column(name = "total_seats", nullable = false)
     private Integer totalSeats;
+    @Column(name = "aisle_after_columns", nullable = false, length = 20)
+    private String aisleAfterColumns = "C";
 }

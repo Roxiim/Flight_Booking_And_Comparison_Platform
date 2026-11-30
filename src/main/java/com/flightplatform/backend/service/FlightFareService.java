@@ -20,22 +20,34 @@ public class FlightFareService {
     private final FlightFareRepository fareRepository;
     private final FlightRepository flightRepository;
     private final BookingFlightRepository bookingFlightRepository;
+    private final FlightAddonPricingService addonPricingService;
 
     public FlightFare getById(Long id) { return fareRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Flight fare", id)); }
     public List<FlightFare> getByFlight(Long flightId) {
         if (!flightRepository.existsById(flightId)) throw new ResourceNotFoundException("Flight", flightId);
         return fareRepository.findByFlight_Id(flightId);
     }
-    public List<FlightFare> getAvailableFareOptions(Long flightId) { return getByFlight(flightId); }
+    public List<FlightFare> getAvailableFareOptions(Long flightId) {
+        List<FlightFare> fares = getByFlight(flightId);
+        List<FlightFare> marked = fares.stream().filter(FlightFare::isBaseTicket).toList();
+        return marked.isEmpty() ? fares.stream().min(java.util.Comparator.comparing(FlightFare::getPrice)
+                .thenComparing(FlightFare::getId)).stream().toList() : marked;
+    }
 
     @Transactional
     public FlightFare create(Long flightId, FlightFare fare) {
         validate(fare);
         Flight flight = flightRepository.findById(flightId).orElseThrow(() -> new ResourceNotFoundException("Flight", flightId));
+        if (fareRepository.existsByFlight_IdAndBaseTicketTrue(flightId)) {
+            throw new BusinessRuleException("An itinerary can have only one customer-facing base ticket");
+        }
         fare.setId(null);
         fare.setFlight(flight);
+        fare.setBaseTicket(true);
         normalize(fare);
-        return fareRepository.save(fare);
+        FlightFare saved = fareRepository.save(fare);
+        addonPricingService.provisionForFlight(flight, saved.getCurrency());
+        return saved;
     }
 
     @Transactional
@@ -43,18 +55,31 @@ public class FlightFareService {
         validate(changes);
         FlightFare existing = getById(id);
         if (bookingFlightRepository.existsByFare_Id(id)) {
-            throw new BusinessRuleException("Fare terms cannot be changed after the fare has been used by a booking");
+            // BookingFlight.priceAtBooking preserves the historical price. Keep the other fare
+            // terms and currency stable because they are not separately snapshotted today.
+            if (!normalizeCurrency(existing.getCurrency()).equals(normalizeCurrency(changes.getCurrency()))
+                    || !java.util.Objects.equals(existing.getChangesAllowed(), changes.getChangesAllowed())
+                    || !java.util.Objects.equals(existing.getRefundAllowed(), changes.getRefundAllowed())) {
+                throw new BusinessRuleException("A fare already used by a booking can only have its future price changed; currency and conditions are preserved");
+            }
+            existing.setPrice(changes.getPrice());
+            return fareRepository.save(existing);
         }
-        existing.setFareName(changes.getFareName().trim());
+        existing.setFareName("Base ticket");
         existing.setPrice(changes.getPrice());
         existing.setCurrency(normalizeCurrency(changes.getCurrency()));
-        existing.setPersonalItemIncluded(changes.getPersonalItemIncluded());
-        existing.setCabinBagIncluded(changes.getCabinBagIncluded());
-        existing.setCheckedBagsIncluded(changes.getCheckedBagsIncluded());
-        existing.setCheckedBagWeightKg(changes.getCheckedBagWeightKg());
+        existing.setPersonalItemIncluded(true);
+        existing.setPersonalItemLengthCm(40);
+        existing.setPersonalItemWidthCm(30);
+        existing.setPersonalItemHeightCm(20);
+        existing.setCabinBagIncluded(false);
+        existing.setCheckedBagsIncluded(0);
+        existing.setCheckedBagWeightKg(null);
         existing.setChangesAllowed(changes.getChangesAllowed());
         existing.setRefundAllowed(changes.getRefundAllowed());
-        return fareRepository.save(existing);
+        FlightFare saved = fareRepository.save(existing);
+        addonPricingService.updateCurrencyForFlight(existing.getFlight().getId(), saved.getCurrency());
+        return saved;
     }
 
     @Transactional
@@ -75,8 +100,15 @@ public class FlightFareService {
     }
 
     private static void normalize(FlightFare fare) {
-        fare.setFareName(fare.getFareName().trim());
+        fare.setFareName("Base ticket");
         fare.setCurrency(normalizeCurrency(fare.getCurrency()));
+        fare.setPersonalItemIncluded(true);
+        fare.setPersonalItemLengthCm(40);
+        fare.setPersonalItemWidthCm(30);
+        fare.setPersonalItemHeightCm(20);
+        fare.setCabinBagIncluded(false);
+        fare.setCheckedBagsIncluded(0);
+        fare.setCheckedBagWeightKg(null);
     }
 
     private static String normalizeCurrency(String value) { return value == null || value.isBlank() ? "EUR" : value.trim().toUpperCase(); }

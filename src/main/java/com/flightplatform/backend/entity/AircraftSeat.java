@@ -22,4 +22,30 @@ public class AircraftSeat {
     @Enumerated(EnumType.STRING)
     @Column(name = "seat_type")
     private SeatType seatType;
+    @Column(name = "`row_number`", nullable = false)
+    private int rowNumber;
+    @Column(name = "seat_column", nullable = false, length = 3)
+    private String seatColumn;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "seat_category", nullable = false)
+    private SeatCategory seatCategory = SeatCategory.STANDARD;
+    @Column(name = "additional_price", nullable = false, precision = 10, scale = 2)
+    private java.math.BigDecimal additionalPrice = java.math.BigDecimal.ZERO;
+
+    @PrePersist
+    @PreUpdate
+    private void ensureLayoutCoordinates() {
+        if (seatColumn != null && rowNumber > 0) return;
+        if (seatNumber != null && seatNumber.matches("\\d{1,3}[A-Z]{1,3}")) {
+            int split = 0;
+            while (split < seatNumber.length() && Character.isDigit(seatNumber.charAt(split))) split++;
+            if (rowNumber <= 0) rowNumber = Integer.parseInt(seatNumber.substring(0, split));
+            if (seatColumn == null || seatColumn.isBlank()) seatColumn = seatNumber.substring(split);
+        } else {
+            if (rowNumber <= 0) rowNumber = 1;
+            if (seatColumn == null || seatColumn.isBlank()) seatColumn = "A";
+        }
+        if (seatCategory == null) seatCategory = SeatCategory.STANDARD;
+        if (additionalPrice == null) additionalPrice = java.math.BigDecimal.ZERO;
+    }
 }

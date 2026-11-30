@@ -21,6 +21,7 @@ class FlightFareServiceTest {
     @Mock FlightFareRepository fares;
     @Mock FlightRepository flights;
     @Mock BookingFlightRepository bookings;
+    @Mock FlightAddonPricingService addonPricingService;
     @InjectMocks FlightFareService service;
 
     @Test void rejectsNegativeFarePrice() {
@@ -35,12 +36,19 @@ class FlightFareServiceTest {
         verify(fares, never()).save(any());
     }
 
-    @Test void preventsChangingFareTermsAfterBookingUsesFare() {
-        FlightFare stored = new FlightFare(); stored.setId(5L);
+    @Test void allowsFuturePriceChangeWithoutRewritingUsedFareTerms() {
+        FlightFare stored = new FlightFare(); stored.setId(5L); stored.setFareName("Base ticket");
+        stored.setPrice(new BigDecimal("80.00")); stored.setCurrency("EUR"); stored.setChangesAllowed(false); stored.setRefundAllowed(false);
         FlightFare changes = new FlightFare(); changes.setFareName("Flexible"); changes.setPrice(BigDecimal.TEN);
+        changes.setCurrency("EUR"); changes.setChangesAllowed(false); changes.setRefundAllowed(false);
         when(fares.findById(5L)).thenReturn(Optional.of(stored));
         when(bookings.existsByFare_Id(5L)).thenReturn(true);
-        assertThrows(BusinessRuleException.class, () -> service.update(5L, changes));
-        verify(fares, never()).save(any());
+        when(fares.save(stored)).thenReturn(stored);
+        FlightFare result = service.update(5L, changes);
+        assertEquals(new BigDecimal("10"), result.getPrice());
+        assertEquals("EUR", result.getCurrency());
+        assertFalse(result.getChangesAllowed());
+        assertFalse(result.getRefundAllowed());
+        verify(fares).save(stored);
     }
 }

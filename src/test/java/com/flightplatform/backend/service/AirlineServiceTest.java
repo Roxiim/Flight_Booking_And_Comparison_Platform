@@ -7,6 +7,7 @@ import com.flightplatform.backend.repository.AircraftRepository;
 import com.flightplatform.backend.repository.AirlineRepository;
 import com.flightplatform.backend.repository.FlightRepository;
 import com.flightplatform.backend.repository.UserRepository;
+import com.flightplatform.backend.repository.FlightSegmentRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,6 +23,7 @@ class AirlineServiceTest {
     @Mock UserRepository users;
     @Mock AircraftRepository aircraft;
     @Mock FlightRepository flights;
+    @Mock FlightSegmentRepository flightSegments;
     @InjectMocks AirlineService service;
 
     @Test void createsAirlineWithNormalizedCode() {

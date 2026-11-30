@@ -35,6 +35,9 @@ public class User {
     @Column(length = 20)
     private String phoneNumber;
 
+    @Column(nullable = false)
+    private Boolean active = true;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private UserRole role;
@@ -53,6 +56,7 @@ public class User {
 
     @PrePersist
     protected void onCreate() {
+        if (active == null) active = true;
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
     }

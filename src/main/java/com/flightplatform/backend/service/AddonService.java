@@ -17,6 +17,7 @@ import java.util.List;
 public class AddonService {
     private final AddonRepository addonRepository;
     private final BookingAddonRepository bookingAddonRepository;
+    private final FlightAddonPricingService addonPricingService;
 
     public Addon getById(Long id) { return addonRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Add-on", id)); }
     public List<Addon> getAvailableAddons() { return addonRepository.findAll(); }
@@ -26,7 +27,9 @@ public class AddonService {
         validate(addon);
         addon.setId(null);
         normalize(addon);
-        return addonRepository.save(addon);
+        Addon saved = addonRepository.save(addon);
+        addonPricingService.provisionForAllBaseFares(saved);
+        return saved;
     }
 
     @Transactional
@@ -50,7 +53,7 @@ public class AddonService {
     private static void validate(Addon addon) {
         if (addon == null) throw new BusinessRuleException("Add-on is required");
         AirlineService.requireText(addon.getName(), "Add-on name");
-        if (addon.getPrice() == null || addon.getPrice().signum() < 0) throw new BusinessRuleException("Add-on price must be zero or greater");
+        if (addon.getPrice() == null || addon.getPrice().signum() <= 0) throw new BusinessRuleException("Paid add-on price must be greater than zero");
         if (addon.getCurrency() != null && addon.getCurrency().length() != 3) throw new BusinessRuleException("Currency must contain three characters");
     }
     private static void normalize(Addon addon) {

@@ -1,0 +1,22 @@
+
+### Test login
+POST http://localhost:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer.demo@example.com",
+  "password": "DemoPass123!"
+}
+
+
+### Test register
+POST http://localhost:8080/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "firstName": "Test",
+  "lastName": "User",
+  "email": "test.user@example.com",
+  "password": "TestPassword123!",
+  "phoneNumber": "+40712345678"
+}
