@@ -1,0 +1,17 @@
+/* Audit 03, M-3: recurring schedules screen (reuses the airline admin panels, tables and editor). */
+.admin-schedule-table td small{color:#6b7b88;font-size:.85em}
+.admin-schedule-table td svg{vertical-align:middle}
+.admin-schedule-editor{max-width:760px}
+.admin-weekdays{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 14px;border:1px solid #dbe3ea;border-radius:2px;padding:8px 12px;margin:0}
+.admin-weekdays legend{padding:0 4px;font-size:.8rem;color:#52616d}
+.admin-schedule-confirm{max-width:520px}
+.admin-impact-list{list-style:none;margin:4px 0 8px;padding:0;display:grid;gap:6px}
+.admin-impact-list li{display:flex;gap:10px;align-items:baseline;padding:6px 10px;background:#f6f8fa;border-left:3px solid #c7d3dd;font-size:11px;color:var(--ops-text,#2c3e4c)}
+.admin-impact-list strong{min-width:2.5em;text-align:right;font-variant-numeric:tabular-nums}
+.admin-impact-dates{font-size:10px;color:#52616d}
+.admin-schedules-page .admin-panel-head p{margin:6px 0 0;max-width:760px;color:#718496;font-size:10px;line-height:1.45}
+.admin-schedules-page .admin-panel-head .admin-primary{flex:none;white-space:nowrap}
+.admin-schedules-page .admin-search input{padding-left:32px}
+.admin-schedule-editor .admin-pricing-check{flex-direction:row;justify-content:flex-start;font-size:10px}
+.admin-schedule-editor .admin-pricing-check input{width:auto;height:auto;min-height:0;margin:0}
+.admin-schedule-editor .admin-weekdays .admin-pricing-check{min-height:24px}

@@ -1,0 +1,95 @@
+/* Online check-in (phase 3): trip rows on "My trips", the wizard, the cart and printable boarding passes. */
+
+/* My trips */
+.trip-checkin { display: grid; gap: 6px; margin-top: 10px; }
+.trip-checkin-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 8px 10px; border: 1px solid var(--nh-rule); border-radius: 8px; background: #f8fbfc; }
+.trip-checkin-route { display: flex; flex-direction: column; font-weight: 600; }
+.trip-checkin-route small { font-weight: 500; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--nh-muted); }
+.trip-checkin-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.trip-checkin-note { display: inline-flex; align-items: center; gap: 6px; font-size: .86rem; color: var(--nh-muted); }
+.trip-checkin-note.done { color: #1f5a37; font-weight: 600; }
+.trip-checkin-note.muted { opacity: .85; }
+.trip-checkin-row.status-completed { border-color: #9fd3b4; background: #eef9f2; }
+.cancel-reason { margin: 8px 0 0; font-size: .84rem; color: #5a4313; }
+.primary-button.compact, .secondary-button.compact { padding: 6px 12px; font-size: .84rem; min-height: 0; }
+.link-button { border: 0; background: none; padding: 0; color: var(--nh-ocean); text-decoration: underline; cursor: pointer; font-size: .84rem; }
+
+/* Wizard */
+.checkin-page { max-width: 1120px; }
+.checkin-title em { font-style: italic; margin-left: 8px; }
+.checkin-steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; padding: 0; list-style: none; }
+.checkin-steps li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--nh-rule); border-radius: 999px; font-size: .84rem; color: var(--nh-muted); background: white; }
+.checkin-steps li span { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #eaf3f5; font-size: .74rem; }
+.checkin-steps li.active { border-color: var(--nh-ocean); color: var(--nh-ink); font-weight: 600; }
+.checkin-steps li.active span { background: var(--nh-ocean); color: white; }
+.checkin-steps li.done span { background: #cfe9da; color: #1f5a37; }
+.checkin-card { padding: 22px; border: 1px solid var(--nh-rule); border-radius: 12px; background: white; }
+.checkin-card h2 { margin-top: 0; }
+.checkin-muted { color: var(--nh-muted); font-size: .9rem; }
+.checkin-info { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #eef6f9; }
+.checkin-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.checkin-alert span { flex: 1 1 300px; }
+.checkin-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 18px; }
+.checkin-traveller { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--nh-rule); }
+.checkin-traveller > span:first-child { display: flex; flex-direction: column; }
+.checkin-traveller small { color: var(--nh-muted); }
+.checkin-check { display: inline-flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.checkin-check.block { display: flex; margin: 12px 0; line-height: 1.45; }
+.checkin-check input { margin-top: 3px; }
+.checkin-document { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; margin: 14px 0; padding: 14px; border: 1px solid var(--nh-rule); border-radius: 10px; }
+.checkin-document legend { padding: 0 6px; font-weight: 600; }
+.checkin-document label { display: flex; flex-direction: column; gap: 4px; font-size: .84rem; }
+.checkin-document.invalid { border-color: #d9796b; }
+.checkin-field-errors { grid-column: 1 / -1; margin: 0; padding-left: 18px; color: #a23b2c; font-size: .84rem; }
+.checkin-extras { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+.checkin-extras-travellers { display: grid; gap: 18px; }
+.checkin-traveller-extras { padding: 14px; border: 1px solid var(--nh-rule); border-radius: 10px; }
+.checkin-traveller-extras h3 { margin: 0 0 10px; }
+.checkin-seat-map { margin-top: 12px; }
+.checkin-owned-seat { margin: 12px 0 0; }
+.checkin-addons { display: grid; gap: 8px; margin-top: 12px; }
+.checkin-addon { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.checkin-addon small { color: var(--nh-muted); margin-left: 6px; }
+.checkin-cart { position: sticky; top: 90px; padding: 16px; border: 1px solid var(--nh-rule); border-radius: 10px; background: #f8fbfc; }
+.checkin-cart h3 { margin: 0 0 8px; }
+.checkin-cart ul { margin: 0; padding: 0; list-style: none; }
+.checkin-cart li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; }
+.checkin-cart-total { display: flex; justify-content: space-between; margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--nh-rule); }
+.hold-countdown.expired { color: #a23b2c; }
+.checkin-summary { padding-left: 18px; }
+.refund-warning { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; padding: 14px; border: 2px solid #d9a441; border-radius: 10px; background: #fff8e8; color: #5a4313; }
+.refund-warning p { margin: 0; }
+
+/* Boarding passes */
+.boarding-passes { display: grid; gap: 16px; }
+.boarding-passes-actions { display: flex; justify-content: flex-end; }
+.boarding-pass { border: 1px solid var(--nh-rule); border-radius: 14px; overflow: hidden; background: white; break-inside: avoid; page-break-inside: avoid; }
+.boarding-pass-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 16px; background: var(--nh-ocean); color: white; }
+.boarding-pass-brand { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.boarding-pass-body { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; }
+.boarding-pass-main { flex: 1 1 360px; }
+.boarding-pass-name { font-size: 1.2rem; font-weight: 700; }
+.boarding-pass-route { display: flex; align-items: center; gap: 12px; margin: 6px 0 12px; font-size: 1.6rem; }
+.boarding-pass-grid { display: grid; grid-template-columns: repeat(4, minmax(80px, 1fr)); gap: 10px; margin: 0 0 10px; }
+.boarding-pass-grid dt { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--nh-muted); }
+.boarding-pass-grid dd { margin: 2px 0 0; font-weight: 700; }
+.boarding-pass-qr { display: grid; place-items: center; width: 170px; }
+.boarding-pass-qr img { width: 160px; height: 160px; image-rendering: pixelated; }
+.boarding-pass.void { opacity: .7; }
+.boarding-pass.void .boarding-pass-head { background: #8a8f94; }
+.boarding-pass-void { font-weight: 700; }
+
+@media (max-width: 860px) {
+  .checkin-extras { grid-template-columns: 1fr; }
+  .checkin-cart { position: static; }
+  .boarding-pass-grid { grid-template-columns: repeat(2, minmax(80px, 1fr)); }
+}
+
+@media print {
+  .nav, footer, .site-footer, .no-print, .checkin-steps, .checkin-alert, .checkin-page > .eyebrow, .checkin-title, .checkin-passes > h2 { display: none !important; }
+  body, .app-shell, .checkin-page, .checkin-card { background: white !important; }
+  .checkin-page { padding: 0 !important; margin: 0 !important; max-width: none; }
+  .checkin-card { border: 0 !important; padding: 0 !important; }
+  .boarding-pass { margin-bottom: 12mm; border-color: #999; }
+  .boarding-pass-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

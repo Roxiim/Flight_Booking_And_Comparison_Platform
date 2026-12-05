@@ -1,0 +1,5 @@
+.admin-seat-cabin{--seat-width:58px;--aisle-width:18px}
+.admin-seat{width:100%;min-width:0;box-sizing:border-box}
+.admin-seat-empty{width:100%;box-sizing:border-box}
+.admin-seat-aisle{width:100%;height:28px;box-sizing:border-box;border-left:1px dashed #c9d8d8;border-right:1px dashed #c9d8d8;background:linear-gradient(90deg,transparent,#f1f6f4,transparent)}
+@media(max-width:680px){.admin-seat-cabin{--seat-width:42px;--aisle-width:14px;padding:16px 14px}.admin-seat-column-head,.admin-seat-row{gap:5px}.admin-seat{height:29px}.admin-seat-empty{height:29px}}
