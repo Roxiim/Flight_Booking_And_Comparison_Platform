@@ -172,6 +172,16 @@ class CheckinAirlineOperationsIntegrationTest extends CheckinTestSupport {
         String passes = call(get("/api/v1/checkins/{id}/boarding-passes", checkin), platformToken, null)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andReturn().getResponse().getContentAsString();
         assertThat(overview + passes).doesNotContain("X1234567").doesNotContain("PASSPORT").doesNotContain("expiryDate");
+        // §19 (4.6): no QR code and no validation token for the platform admin, the field is not in the response at all
+        JsonNode adminPass = json.readTree(passes).get(0);
+        assertThat(adminPass.has("qrPngDataUri")).as("platform admin response has no QR field").isFalse();
+        assertThat(adminPass.has("token")).isFalse();
+        assertThat(adminPass.get("seat").asText()).isNotBlank();
+        assertThat(adminPass.get("gate").asText()).isNotBlank();
+        assertThat(passes).doesNotContain("data:image").doesNotContain("\"bp\"");
+        // the customer keeps the QR code
+        call(get("/api/v1/checkins/{id}/boarding-passes", checkin), token, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].qrPngDataUri").value(org.hamcrest.Matchers.startsWith("data:image/png;base64,")));
 
         call(get("/api/v1/checkins/{id}", checkin), platformToken, null).andExpect(status().isForbidden());
         call(post("/api/v1/bookings/{id}/checkins", booking.getId()), platformToken,

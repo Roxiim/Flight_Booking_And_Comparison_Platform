@@ -14,7 +14,7 @@ const STATUS: Record<string, string> = {
 
 /**
  * Check-in phase 4: the platform admin sees the check-in of each direction and the saved boarding passes of a booking.
- * Read-only: GET requests only, no actions, no QR code (§19, deviation 4) and no travel document data (the API never returns it here).
+ * Read-only: GET requests only, no actions, no QR code (the API does not send it to the platform admin, §19 4.6) and no travel document data.
  */
 export default function AdminCheckinPanel({ bookingId }: { bookingId: number }) {
   const [directions, setDirections] = useState<Direction[] | null>(null);
@@ -25,9 +25,10 @@ export default function AdminCheckinPanel({ bookingId }: { bookingId: number }) 
     (async () => {
       try {
         const list = await api<Direction[]>(`/bookings/${bookingId}/checkin`);
+        // §19 (4.6): the platform admin's passes come without the QR field.
         const issued = await Promise.all(list.filter(d => d.checkinId && (d.status === 'COMPLETED' || d.status === 'VOID'))
-          .map(d => api<BoardingPass[]>(`/checkins/${d.checkinId}/boarding-passes`)));
-        if (alive) { setDirections(list); setPasses(issued.flat()); }
+          .map(d => api<Omit<BoardingPass, 'qrPngDataUri'>[]>(`/checkins/${d.checkinId}/boarding-passes`)));
+        if (alive) { setDirections(list); setPasses(issued.flat().map(pass => ({ ...pass, qrPngDataUri: null }))); }
       } catch { if (alive) setError('The check-in status could not be loaded.'); }
     })();
     return () => { alive = false; };

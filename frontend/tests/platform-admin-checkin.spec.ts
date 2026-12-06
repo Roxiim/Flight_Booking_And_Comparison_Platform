@@ -6,9 +6,8 @@ const booking = { id: 104, bookingReference: 'DEMO-CHECKIN-4', status: 'CONFIRME
 const details = { booking, passengerNames: ['Ioana Stan', 'Dan Stan'], flights: [{ id: 1005, flightNumber: 'RO951', route: 'OTP → CLJ', departureTime: '2027-03-01T15:00:00', arrivalTime: '2027-03-01T16:00:00', airline: 'TAROM', fareName: 'Flex', priceAtBooking: 95 }], payments: [] };
 const direction = (extra: object) => ({ bookingFlightId: 1005, direction: 'OUTBOUND', flightId: 40, origin: 'OTP', destination: 'CLJ', departureLocal: '2027-03-01T15:00:00', opensAt: '2027-02-28T13:00:00Z', closesAt: '2027-03-01T12:00:00Z', opensAtLocal: '2027-02-28T15:00:00', closesAtLocal: '2027-03-01T14:00:00', priorityWindow: false, status: 'COMPLETED', blockedReason: 'ALREADY_CHECKED_IN', checkinId: 504, ...extra });
 const directions = [direction({}), direction({ bookingFlightId: 1006, direction: 'RETURN', origin: 'CLJ', destination: 'OTP', departureLocal: '2027-03-10T18:00:00', status: 'NOT_OPEN', blockedReason: 'NOT_OPEN_YET', checkinId: null, opensAtLocal: '2027-03-09T18:00:00' })];
-// A 1×1 PNG: the API sends the QR, the platform admin panel must not show it (§19, deviation 4).
-const QR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-const pass = (id: number, name: string, seat: string, sequence: number) => ({ id, bookingReference: 'DEMO-CHECKIN-4', passengerId: id, passengerName: name, segmentId: 400, flightNumber: 'RO951', origin: 'OTP', destination: 'CLJ', date: '2027-03-01', departureLocal: '2027-03-01T15:00:00', seat, boardingTime: '2027-03-01T14:20:00', gate: 'G21', group: 2, sequence, status: 'VALID', qrPngDataUri: QR });
+// §19 (4.6): for the platform admin the API returns the passes without the qrPngDataUri field; the panel shows no QR.
+const pass = (id: number, name: string, seat: string, sequence: number) => ({ id, bookingReference: 'DEMO-CHECKIN-4', passengerId: id, passengerName: name, segmentId: 400, flightNumber: 'RO951', origin: 'OTP', destination: 'CLJ', date: '2027-03-01', departureLocal: '2027-03-01T15:00:00', seat, boardingTime: '2027-03-01T14:20:00', gate: 'G21', group: 2, sequence, status: 'VALID' });
 
 type Calls = { url: string; method: string }[];
 

@@ -48,7 +48,13 @@ public class BoardingPassService {
     }
 
     public List<CheckinDtos.BoardingPassView> views(List<BoardingPass> passes) {
-        return passes.stream().map(this::view).toList();
+        return passes.stream().map(pass -> view(pass, true)).toList();
+    }
+
+    /** §19 (4.6): the platform admin's read-only view: the QR code is neither generated nor returned. */
+    public List<CheckinDtos.AdminBoardingPassView> forCheckinWithoutQr(Long checkinId) {
+        return boardingPassRepository.findByCheckin_IdOrderByFlightSegment_SequenceNumberAscPassenger_IdAsc(checkinId).stream()
+                .map(pass -> view(pass, false).withoutQr()).toList();
     }
 
     /** D-CI-8: the gate set by the airline, otherwise a deterministic simulated gate. */
@@ -56,7 +62,7 @@ public class BoardingPassService {
         return segment.getGate() != null && !segment.getGate().isBlank() ? segment.getGate() : "G" + (segment.getId() % 30 + 1);
     }
 
-    private CheckinDtos.BoardingPassView view(BoardingPass pass) {
+    private CheckinDtos.BoardingPassView view(BoardingPass pass, boolean withQr) {
         FlightSegment segment = pass.getFlightSegment();
         Passenger passenger = pass.getPassenger();
         boolean valid = pass.getStatus() == BoardingPassStatus.VALID;
@@ -64,7 +70,7 @@ public class BoardingPassService {
                 passenger.getFirstName() + " " + passenger.getLastName(), segment.getId(), segment.getFlightNumber(),
                 segment.getOriginAirport().getIataCode(), segment.getDestinationAirport().getIataCode(), segment.getDepartureTime().toLocalDate(),
                 segment.getDepartureTime(), pass.getSeatNumber(), pass.getBoardingTime(), gate(segment), pass.getBoardingGroup(),
-                pass.getSequenceNumber(), pass.getStatus().name(), valid ? png(payload(pass)) : null);
+                pass.getSequenceNumber(), pass.getStatus().name(), valid && withQr ? png(payload(pass)) : null);
     }
 
     /** The signed QR content: {bp, pnr, passenger, segment, date, seat, group, seq, status, sig}. */

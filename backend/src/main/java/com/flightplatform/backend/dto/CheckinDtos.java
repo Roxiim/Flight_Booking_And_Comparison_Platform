@@ -91,5 +91,17 @@ public final class CheckinDtos {
     public record BoardingPassView(Long id, String bookingReference, Long passengerId, String passengerName, Long segmentId,
                                    String flightNumber, String origin, String destination, LocalDate date,
                                    LocalDateTime departureLocal, String seat, LocalDateTime boardingTime, String gate,
-                                   int group, int sequence, String status, String qrPngDataUri) { }
+                                   int group, int sequence, String status, String qrPngDataUri) {
+        /** §19 (4.6): the same pass for the platform admin, without the QR code (and so without its signed token). */
+        public AdminBoardingPassView withoutQr() {
+            return new AdminBoardingPassView(id, bookingReference, passengerId, passengerName, segmentId, flightNumber, origin,
+                    destination, date, departureLocal, seat, boardingTime, gate, group, sequence, status);
+        }
+    }
+
+    /** §19 (4.6): read-only boarding pass for the platform admin: no QR field and no validation token. */
+    public record AdminBoardingPassView(Long id, String bookingReference, Long passengerId, String passengerName, Long segmentId,
+                                        String flightNumber, String origin, String destination, LocalDate date,
+                                        LocalDateTime departureLocal, String seat, LocalDateTime boardingTime, String gate,
+                                        int group, int sequence, String status) { }
 }

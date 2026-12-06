@@ -90,10 +90,11 @@ public class CheckinController {
         return completion.complete(id, request);
     }
 
+    /** The customer gets the passes with their QR codes; the platform admin only reads them, without QR (§19, 4.6). */
     @GetMapping("/checkins/{id}/boarding-passes")
-    public List<CheckinDtos.BoardingPassView> boardingPasses(@PathVariable Long id) {
+    public List<?> boardingPasses(@PathVariable Long id) {
         authorization.requireCheckinReadAccess(id);
-        return boardingPasses.forCheckin(id);
+        return authorization.isPlatformAdmin() ? boardingPasses.forCheckinWithoutQr(id) : boardingPasses.forCheckin(id);
     }
 
 }
