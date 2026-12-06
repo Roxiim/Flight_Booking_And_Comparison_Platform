@@ -93,3 +93,21 @@
   .boarding-pass { margin-bottom: 12mm; border-color: #999; }
   .boarding-pass-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Check-in phase 4: airline manifest, departure gates, platform admin booking detail */
+.admin-checkin-mark { display: inline-grid; place-items: center; min-width: 22px; color: var(--nh-muted); }
+.admin-checkin-mark.yes { color: #1f7a45; font-weight: 700; }
+.segment-gates { margin: 14px 0; }
+.segment-gate-help { margin: 0 0 8px; font-size: .84rem; color: var(--nh-muted); }
+.segment-gate-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--nh-rule); }
+.segment-gate-route { display: flex; flex-direction: column; min-width: 220px; }
+.segment-gate-route small { color: var(--nh-muted); }
+.segment-gate-input { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; }
+.segment-gate-input input { width: 120px; text-transform: uppercase; }
+.segment-gate-error, .segment-gate-notice { flex-basis: 100%; margin: 0; font-size: .84rem; }
+.segment-gate-error { color: #a23b2c; }
+.segment-gate-notice { color: #1f5a37; }
+.admin-checkin { margin-top: 6px; }
+.admin-checkin-readonly { margin: 0 0 8px; font-size: .82rem; color: var(--nh-muted); }
+.admin-checkin-row.status-completed { border-color: #9fd3b4; }
+.admin-checkin .boarding-passes { margin-top: 10px; }

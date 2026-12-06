@@ -6,11 +6,11 @@ import { localDate, localWallTime } from './checkin-api';
  * Check-in phase 3: the saved boarding passes, one per traveller and flight segment, with the signed QR code from the
  * backend. Printable: the print style sheet (checkin.css) shows only the passes.
  */
-export default function BoardingPasses({ passes }:{ passes:BoardingPass[] }) {
+export default function BoardingPasses({ passes, printable = true, showQr = true }:{ passes:BoardingPass[]; printable?:boolean; showQr?:boolean }) {
   return <section className="boarding-passes" aria-label="Boarding passes">
-    <div className="boarding-passes-actions no-print">
+    {printable && <div className="boarding-passes-actions no-print">
       <button className="primary-button" onClick={() => window.print()}><Printer size={15}/> Print boarding passes</button>
-    </div>
+    </div>}
     {passes.length === 0 && <p className="checkin-muted">No boarding passes yet.</p>}
     {passes.map(pass => <article className={`boarding-pass ${pass.status === 'VOID' ? 'void' : ''}`} key={pass.id} data-testid="boarding-pass">
       <header className="boarding-pass-head">
@@ -34,11 +34,11 @@ export default function BoardingPasses({ passes }:{ passes:BoardingPass[] }) {
           </dl>
           <small className="checkin-muted">Times are local at {pass.origin}. Gate may change; check the airport screens.</small>
         </div>
-        <div className="boarding-pass-qr">
+        {showQr && <div className="boarding-pass-qr">
           {pass.qrPngDataUri
             ? <img src={pass.qrPngDataUri} alt={`QR code for ${pass.passengerName}, ${pass.flightNumber}`}/>
             : <span className="checkin-muted">No QR code</span>}
-        </div>
+        </div>}
       </div>
     </article>)}
   </section>;
