@@ -24,3 +24,20 @@ desktop.ini
 
 # Leftover empty directory tree
 /src/
+
+# Build output and dependencies (also ignored in backend/ and frontend/; repeated here for the whole repository)
+node_modules/
+target/
+dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+blob-report/
+
+# Database dumps and backups of the real database (the schema, migrations and seed scripts in database/ stay tracked)
+*.dump
+*.sql.gz
+*.sql.zip
+*dump*.sql
+*backup*.sql
+*.bak

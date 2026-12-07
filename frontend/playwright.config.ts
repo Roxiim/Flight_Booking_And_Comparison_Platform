@@ -5,10 +5,11 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  reporter: 'list',
+  // In CI also write an HTML report (uploaded as an artifact) and keep traces of failed tests.
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: 'http://127.0.0.1:4173',
-    trace: 'off',
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
   },
   projects: [
     {
