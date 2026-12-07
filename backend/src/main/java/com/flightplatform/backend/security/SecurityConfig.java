@@ -108,6 +108,11 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/health", "/api/v1/auth/**", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        // Monitoring: health and info are public, metrics and Prometheus only for the platform admin,
+                        // every other actuator path stays closed (also when a separate management port is used).
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/metrics", "/actuator/metrics/**", "/actuator/prometheus").hasRole("PLATFORM_ADMIN")
+                        .requestMatchers("/actuator", "/actuator/**").denyAll()
                         // D15: per-flight seat maps (/flights/{id}/segments/{sid}/seats) stay public; the fleet does not.
                         // A-12: a single fare is public, like /flights/{id}/fares.
                         .requestMatchers(HttpMethod.GET,

@@ -1,0 +1,24 @@
+/* Platform admin "System status" page. Builds on the dashboard stat cards (.platform-stat-grid). */
+.system-status-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.system-status-toggle{display:inline-flex;align-items:center;gap:7px;color:#4d7284;font-size:11px;font-weight:600;cursor:pointer}
+.system-status-toggle input{width:15px;height:15px;accent-color:#287fa8}
+.system-status-actions .admin-primary:disabled{opacity:.65;cursor:progress}
+.system-status-actions .spinning{animation:system-status-spin 1s linear infinite}
+@keyframes system-status-spin{to{transform:rotate(360deg)}}
+.system-status-measured{margin:-8px 0 12px;color:#718995;font-size:10px}
+.system-status-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.platform-admin-shell .system-status-grid .admin-stat-card{border-right:1px solid var(--nh-rule,#dce7e8)}
+.platform-admin-shell .system-status-grid .admin-stat-card:nth-child(3n){border-right:1px solid var(--nh-rule,#dce7e8)}
+.platform-admin-shell .system-status-grid .admin-stat-card:nth-child(4n){border-right:0}
+.platform-admin-shell .system-status-grid .admin-stat-card>div>strong{font-size:clamp(20px,2vw,26px);overflow-wrap:anywhere}
+.system-card-note{color:#7c8f97;font-size:10px;line-height:1.45}
+.system-card.up{box-shadow:inset 4px 0 0 #3f8f5f}
+.system-card.up .admin-stat-icon{background:#e8f5ec;color:#2f7a4c}
+.platform-admin-shell .system-status-grid .system-card.up>div>strong{color:#2f7a4c}
+.system-card.down{background:#fff3f0!important;box-shadow:inset 4px 0 0 #c0503a}
+.system-card.down .admin-stat-icon{background:#fde3dc;color:#b2412c}
+.platform-admin-shell .system-status-grid .system-card.down>div>strong{color:#b2412c}
+.system-card.unknown .admin-stat-icon{background:#f3f1ea;color:#8a7a4f}
+.system-card.warn .admin-stat-icon{background:#fbf3e2;color:#97742a}
+@media(max-width:900px){.system-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.platform-admin-shell .system-status-grid .admin-stat-card:nth-child(2n){border-right:0}}
+@media(max-width:520px){.system-status-grid{grid-template-columns:1fr}.platform-admin-shell .system-status-grid .admin-stat-card{border-right:0}}

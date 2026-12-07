@@ -18,9 +18,14 @@ import org.springframework.web.bind.annotation.*;
 public class PlatformAdminController {
     private final PlatformAdminService service;
     private final FlightService flightService;
+    private final com.flightplatform.backend.monitoring.SystemStatusService systemStatus;
 
     @GetMapping("/dashboard")
     public PlatformAdminDtos.Dashboard dashboard() { return service.dashboard(); }
+
+    /** System status page: health, uptime, memory, database pool, HTTP requests and version (no configuration or secrets). */
+    @GetMapping("/system-status")
+    public com.flightplatform.backend.dto.SystemStatusDtos.SystemStatus systemStatus() { return systemStatus.status(); }
 
     @GetMapping("/flights")
     public PlatformAdminDtos.FlightList flights(@RequestParam(required = false) String search,

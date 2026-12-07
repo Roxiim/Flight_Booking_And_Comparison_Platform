@@ -150,7 +150,7 @@ Designul complet și jurnalul: `docs/features/checkin-design.md`. Necesită migr
 | Coșul (înlocuit integral; locurile sunt ținute 10 min) / golire | `PUT` / `DELETE /api/v1/checkins/{id}/cart` cu `{ "seats": [{ "passengerId", "segmentId", "aircraftSeatId" }], "addons": [{ "passengerId", "addonId", "quantity" }] }` |
 | Plata simulată (idempotentă după `idempotencyKey`) | `POST /api/v1/checkins/{id}/payment` cu `{ "orderId", "paymentMethod": "CARD", "successful": true, "idempotencyKey" }` |
 | Finalizare (declarații obligatorii) | `POST /api/v1/checkins/{id}/complete` cu `{ "dangerousGoodsDeclared": true, "termsAccepted": true, "noRefundAcknowledged": true }` |
-| Boarding pass-uri (QR PNG, `VOID` fără QR) | `GET /api/v1/checkins/{id}/boarding-passes` |
+| Boarding pass-uri (QR PNG, `VOID` fără QR; pentru platform admin fără câmpul QR) | `GET /api/v1/checkins/{id}/boarding-passes` |
 
 **Reguli principale:**
 - fereastra se deschide cu 24 h înainte de prima plecare a direcției (cu 30 de zile dacă **toți** pasagerii au Priority Boarding) și se închide cu 60 min înainte; rezervarea trebuie să fie CONFIRMED, iar zborul să nu fie anulat;
@@ -162,7 +162,72 @@ Designul complet și jurnalul: `docs/features/checkin-design.md`. Necesită migr
 - **D7:** dacă zborul e anulat de companie, se rambursează și plățile de check-in, sesiunile devin `VOID`, iar boarding pass-urile `VOID` (fără QR);
 - job-ul de expirare (`booking.expiration.check-interval-ms`) eliberează locurile ținute expirate, coșurile expirate și sesiunile expirate.
 
+**Airline admin și platform admin (faza 4):**
+- manifestul (`/airline-admin/manifest` și `/export`) are `checkedIn`, `boardingGroup`, `boardingSequence` și locul; filtrul `checkedIn=true|false`; CSV-ul are coloanele `Checked in`, `Group`, `Seq.`, `Seat`, fără date de document;
+- poarta: `PUT /api/v1/airline-admin/flights/{flightId}/segments/{segmentId}/gate` cu `{ "gate": "B12" }` (litere mari și cifre, maximum 8; `null` o șterge), doar pe segmentele proprii (altfel 403/404); boarding pass-urile, și cele deja emise, arată poarta nouă;
+- platform admin citește `GET /bookings/{id}/checkin` și boarding pass-urile, fără QR și fără date de document; nu poate modifica nimic.
+
 Configurarea este în `application.properties` (`checkin.*`); valorile implicite sunt cele de mai sus. Rezervările demo `DEMO-CHECKIN-1…4` din `database/demo_checkin.sql` acoperă cazurile principale (vezi `database/README.md`).
+
+## Monitorizare
+
+Configurarea e în `src/main/resources/monitoring.properties`, importat de `application.properties` (și de cel din teste).
+
+**Actuator** (`spring-boot-starter-actuator`, `micrometer-registry-prometheus`):
+
+| Endpoint | Acces |
+|---|---|
+| `GET /actuator/health` (și `/health/liveness`, `/health/readiness`) | public; arată starea componentelor (`db`, `diskSpace`, `ping`); detaliile (de exemplu tipul bazei de date) doar pentru `PLATFORM_ADMIN` |
+| `GET /actuator/info` | public (`app.name`, `app.description` și `build.*`: versiune, artefact, momentul build-ului, din goal-ul `build-info` al `spring-boot-maven-plugin`) |
+| `GET /actuator/metrics`, `/actuator/metrics/{name}` | doar `PLATFORM_ADMIN` (401 fără token, 403 pentru `CUSTOMER` și `AIRLINE_ADMIN`) |
+| `GET /actuator/prometheus` | doar `PLATFORM_ADMIN` |
+| orice alt `/actuator/**` (env, beans, loggers, heapdump etc.) | închis pentru toți (nu e expus; `SecurityConfig` îl refuză oricum) |
+
+Un scraper Prometheus trimite `Authorization: Bearer <token de platform admin>`. Tokenul expiră după 30 de minute, deci pentru un scraper permanent e mai simplu un **port de management separat**, neexpus în afară:
+
+```powershell
+$env:MANAGEMENT_SERVER_PORT = "8081"
+$env:MANAGEMENT_SERVER_ADDRESS = "127.0.0.1"
+```
+
+Pe portul separat se aplică aceleași reguli de acces, dar portul ascultă doar local.
+
+**Pagina „System status" (platform admin):** `GET /api/v1/platform-admin/system-status`, doar `PLATFORM_ADMIN` (401 fără token, 403 pentru `CUSTOMER` și `AIRLINE_ADMIN`). `SystemStatusService` adună datele din Actuator/Micrometer într-un singur DTO, ca frontendul să nu apeleze `/actuator/**`:
+
+```json
+{
+  "status": "UP", "database": "UP", "measuredAt": "2026-12-07T10:00:00Z", "uptimeSeconds": 7500,
+  "memory": { "usedBytes": 268435456, "maxBytes": 1073741824 },
+  "databasePool": { "active": 3, "max": 10 },
+  "httpRequests": { "total": 1234, "meanMs": 12.5, "maxMs": 340.0, "clientErrors": 17, "serverErrors": 2 },
+  "version": "0.0.1-SNAPSHOT"
+}
+```
+
+- `status` / `database`: codul din `health` (global și componenta `db`): `UP`, `DOWN`, `OUT_OF_SERVICE` sau `UNKNOWN`;
+- `memory`: heap JVM (`jvm.memory.used` / `jvm.memory.max`, `area=heap`);
+- `databasePool`: `hikaricp.connections.active` / `.max`; `null` dacă pool-ul nu publică metrici;
+- `httpRequests`: din timerul `http.server.requests`, de la pornire; `clientErrors`/`serverErrors` după tagul `outcome` (4xx / 5xx). `meanMs` și `maxMs` sunt `null` cât timp nu există cereri. `maxMs` este maximul Micrometer pe o fereastră recentă (~2 minute), nu de la pornire;
+- `version`: `build.version` din `info`, altfel `"unknown"`.
+
+O metrică lipsă dă `null` sau `0`, niciodată eroare. Răspunsul nu conține URL-ul bazei de date, variabile de mediu, parole, configurare sau căi de fișiere (verificat de `SystemStatusIntegrationTest`).
+
+**Request id:**
+- fiecare răspuns are antetul `X-Request-Id`;
+- un `X-Request-Id` trimis de client se păstrează dacă are 1–64 de caractere `A-Z a-z 0-9 . _ -`; altfel se generează un UUID;
+- id-ul apare pe fiecare linie de log a cererii (MDC `requestId`) și într-o linie de acces per cerere: metodă, cale fără query string, status, durată.
+
+**Loguri JSON:** implicit logurile sunt text, cu `[requestId]` pe fiecare linie. Pentru JSON structurat, o linie per eveniment, cu `requestId` ca câmp:
+
+```powershell
+$env:LOGGING_STRUCTURED_FORMAT_CONSOLE = "logstash"   # sau ecs, gelf
+```
+
+Proprietatea corespunzătoare este `logging.structured.format.console`.
+
+**Date sensibile:**
+- logurile nu conțin corpuri de cerere sau răspuns, antete ori query string-uri, deci nici parole, token-uri JWT, numere de document sau coduri QR (verificat de `MonitoringIntegrationTest`);
+- `spring.jpa.show-sql` e acum oprit implicit; `SHOW_SQL=true` îl pornește pentru depanare. Afișează doar SQL-ul cu `?`, fără valori, și ocolește formatul JSON.
 
 ## Recomandări hibride de zbor (Phase 8)
 
