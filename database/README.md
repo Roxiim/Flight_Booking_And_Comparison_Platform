@@ -13,6 +13,8 @@ Acest director conține schema pentru instalări noi, date demonstrative și mig
 
 Nu executa `schema.sql` peste o bază existentă. Scriptul de migrare adaugă structura și păstrează rândurile existente.
 
+Cu Docker (`docker compose up --build`, vezi README-ul din rădăcină), aceeași ordine de instalare nouă e aplicată automat de `docker/mysql/initdb/01-flight-platform.sh`, într-un container cu volum propriu, doar la prima pornire. O migrare nouă trebuie adăugată și în lista din acel script.
+
 ## Import cu MySQL Workbench
 
 ### Instalare nouă

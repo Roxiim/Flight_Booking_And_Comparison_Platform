@@ -1,0 +1,18 @@
+# Only pom.xml, the Maven wrapper (.mvn, mvnw) and src/ are needed to build the image.
+target/
+.git/
+.gitignore
+.gitattributes
+.idea/
+.vscode/
+*.iml
+.env
+.env.*
+*.log
+hs_err_pid*.log
+HELP.md
+README.md
+auth-test.http
+mvnw.cmd
+Dockerfile
+.dockerignore

@@ -1,0 +1,19 @@
+# Only package files, index.html, public/, src/ and the config files are needed to build the image.
+node_modules/
+dist/
+test-results/
+playwright-report/
+blob-report/
+tests/
+*.tsbuildinfo
+.git/
+.gitignore
+.vscode/
+.idea/
+# Local Vite env files must not end up in the bundle; the image sets VITE_API_BASE_URL itself.
+.env
+.env.*
+*.log
+Dockerfile
+.dockerignore
+README.md

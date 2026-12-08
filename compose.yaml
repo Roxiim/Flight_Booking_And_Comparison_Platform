@@ -1,0 +1,87 @@
+# Full stack in containers: MySQL (fresh database in its own volume), backend, frontend (nginx).
+#   cp .env.example .env      # then fill in the three required values
+#   docker compose up --build
+# App: http://localhost:8088. This never touches a MySQL server running on the host (port 3306).
+name: flight-platform
+
+services:
+  db:
+    # Same major/minor version as the local development server the SQL scripts are tested on.
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: flight_booking_db   # the SQL scripts all run `USE flight_booking_db`
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      # Application account with rights on flight_booking_db only (must not be root).
+      MYSQL_USER: ${DB_USERNAME:-flight_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      LOAD_DEMO_CHECKIN: ${LOAD_DEMO_CHECKIN:-false}
+      TZ: ${TZ:-Europe/Bucharest}
+    volumes:
+      - flight-platform-mysql:/var/lib/mysql
+      # Runs once, on an empty volume: schema, migrations and seed in the order set in the script.
+      - ./docker/mysql/initdb:/docker-entrypoint-initdb.d:ro
+      - ./database:/flight-sql:ro
+    ports:
+      # Optional access from the host (Workbench: 127.0.0.1:3308). Never 3306, which the local server uses.
+      - "127.0.0.1:${DB_HOST_PORT:-3308}:3306"
+    healthcheck:
+      # TCP only answers after the init scripts finished (the init server runs with --skip-networking).
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: ${DB_URL:-jdbc:mysql://db:3306/flight_booking_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+      DB_USERNAME: ${DB_USERNAME:-flight_app}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?set JWT_SECRET_BASE64 in .env}
+      # The browser talks to nginx on the same origin, so CORS only matters for other clients.
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8088}
+      SHOW_SQL: ${SHOW_SQL:-false}
+      # For JSON logs add LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash here (an empty value would be invalid).
+      LLM_ENABLED: ${LLM_ENABLED:-false}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai-compatible}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75 -Duser.timezone=${TZ:-Europe/Bucharest}
+      TZ: ${TZ:-Europe/Bucharest}
+    ports:
+      # Optional direct access (Swagger UI, /actuator/health) from this machine only.
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8081}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: /api/v1
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8088}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  # Separate from any local MySQL data directory. `docker compose down -v` deletes it (and only it).
+  flight-platform-mysql:
