@@ -162,7 +162,7 @@ The audits in [`docs/audit/`](docs/audit/) found 58 bugs across the three roles,
 | `frontend/` | React + Vite client, Playwright tests, nginx config, screenshot script |
 | `database/` | MySQL schema, versioned migrations, demo seed and check-in demo script |
 | `docker/` | MySQL initialization script used by Docker Compose |
-| `docs/` | screenshots |
+| `docs/` | screenshots, audit |
 | `projectDocumentation/` | UML analysis and design document |
 | `.github/workflows/` | CI pipeline |
 
