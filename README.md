@@ -181,8 +181,4 @@ All endpoints are under `/api/v1`. Protected endpoints need `Authorization: Bear
 - **Boarding passes and tickets are demo documents.** Their QR codes are not accepted by real airports.
 - **English-only interface,** and fixed to EUR for catalogue prices.
 - **The platform administrator is read-only for check-in.** They cannot start, change or cancel a check-in or set gates; airline admins see check-in only on their own segments.
-- **Automatic seat assignment** keeps travellers without a seat in the same row, but not necessarily side by side.
-- **Open audit items:**
-  - Validation errors use 400 on some endpoints and 422 on others (C-18).
-  - An aircraft can be scheduled on overlapping flights (A-09). This is left open on purpose, because the generated demo data already contains such overlaps.
-- **Possible next steps:** a real payment gateway, email notifications, localisation, and splitting the largest frontend files (`App.tsx`) into smaller components.
+- **Possible next steps:** a real payment gateway, email notifications, localisation.
